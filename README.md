@@ -15,7 +15,7 @@ Confidence: 1 = shaky, 2 = okay, 3 = solid. Anything at 1 gets redone on the re-
 
 | # | Topic | Date | Confidence | Re-check |
 |---|---|---|---|---|
-
+|1  |roofline model| 22 dec |4 | |
 ## Layout
 
 ```text

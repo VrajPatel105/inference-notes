@@ -12,7 +12,7 @@ the ridge point is the corner where the slanted part meets the flat part.
 - A kernel to the right of ridge is compute bound (making it faster means using the math units better).
 
 
-![roofline image](images/roofline.png)
+![roofline image](../images/roofline.png)
 
 
 The basic steps for that : 
