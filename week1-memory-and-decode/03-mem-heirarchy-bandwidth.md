@@ -112,6 +112,10 @@ was a slow reduce kernel and launch overhead. I rewrote the reduce (about
 5 us to 1 us), and replaying with a CUDA graph took the total from
 23.5 us to 15.6 us, 72% of the ceiling.
 
+## Second type of answer
+
+- First I'd set the target. The weights plus scales for this layer, divided by measured bandwidth, give the ideal time. For a 4096 by 14336 layer with group-128 scales that is about 30.3 MB, so about 39 microseconds at 779 GB/s. Then I'd profile with Nsight Compute. If sectors fetched per request is far above 4 for 4-byte loads, the accesses are uncoalesced, and I'd change the layout so adjacent lanes read adjacent 16-byte chunks, ideally by pre-shuffling weights offline the way Marlin does. If loads are coalesced but bandwidth is still low, the problem is latency hiding. By Little's law, bytes in flight must equal bandwidth times DRAM latency, which is hundreds of nanoseconds, so I'd add warps, unroll so each thread issues several independent 16-byte loads, or use cp.async double buffering. I'd keep the 8 KB activation vector in shared memory or registers, check that no registers spill, and confirm the dequantize math is not the bottleneck. Finally I'd make sure the benchmark isn't being served from L2.
+
 ## What I said
 First try: I'd time the kernel, then check each memory level for spilling
 or being too full, and reuse values more to cut DRAM reads. I gave no
