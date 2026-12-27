@@ -68,3 +68,68 @@ Bandwidth: Bandwidth is how many bytes per second the level delivers when many r
     - 8200 bytes / 512 bytes = 16 warp loads per SM
 
 
+## Check Questions
+
+1. Why does a warp reading 32 floats with a stride of 32 floats move 8x more bytes than it uses?
+    - Because because each float is situated at 32 stride, the warp cannot load everything at once since the floats in memory are not contigous.
+    - Every thread hits a different 128 bytes line and a different 32 byte sector
+    - Since global mem is fetched in 32 byte sector, each thread needs 4 bytes to get full 32 byte sector, so 28 of those 32 are wasted.
+    - Therefore, it will have to read about 32 x 32 bytes in order to get the actual 128 bytes. 
+    - 32 x 32 = 1024 / 128 (if mem was contigous) = 8.
+
+2. Which physical memory do shared memory and L1 share on sm_120, and what is the per-block shared memory limit?
+    - The on chip SRAM. per block shared memory limit per block is 99KB + 1KB for cuda.
+
+3. Why can a small-buffer bandwidth benchmark report more than 779 GB/s on your GPU?
+    - A small buffer can fit in cache therfore the benchmark might be measuring the l2 bandwidth instead of the DRAM.
+
+## Interview Question
+Your batch-1 decode GEMV with 4-bit weights runs at 30% of DRAM bandwidth. Walk me through how you would diagnose and fix it using the memory hierarchy.
+
+## Perfect answer
+At batch 1, each weight is used once per token, so the best possible time
+is bytes / bandwidth. For a 4096x4096 layer that's 8.65 MB / 765 GB/s,
+about 11 us. At 30%, I'm at about 38 us.
+1. Outside or inside the kernel? Check the timeline in Nsight Systems. If
+   the kernel is much shorter than 38 us, the rest is overhead such as
+   launches. Fix: fuse kernels or use a CUDA graph.
+2. DRAM busy or idle? Inside the kernel, use Nsight Compute to read DRAM
+   throughput % and DRAM bytes read.
+3. Busy = wasted bytes. Moving 29 MB when I need 8.65 MB means I fetch
+   data I don't use. Memory moves in 32-byte sectors, so scattered access
+   wastes most of each one. Fix: change the layout so each warp reads
+   contiguous bytes and uses all of them.
+4. Idle = slow requests. The kernel isn't asking for data fast enough:
+   - Loads too narrow: use 16-byte loads.
+   - Too few loads in flight: get more threads and blocks loading at once.
+   - Threads busy unpacking 4-bit weights: cut instructions per weight,
+     e.g. apply the scale once per group.
+
+My own example: my 4-bit GEMV started at 47% of the ceiling. Profiling
+showed narrow loads on the activations. With 16-byte loads the main
+kernel got close to 80%, but end to end barely moved, because the rest
+was a slow reduce kernel and launch overhead. I rewrote the reduce (about
+5 us to 1 us), and replaying with a CUDA graph took the total from
+23.5 us to 15.6 us, 72% of the ceiling.
+
+## What I said
+First try: I'd time the kernel, then check each memory level for spilling
+or being too full, and reuse values more to cut DRAM reads. I gave no
+real fixes.
+By the last try I had the right order: outside or inside the kernel, then
+DRAM busy or idle, then bytes moved vs bytes needed. My fixes were still
+vague ("read fewer bytes", "find the culprit").
+
+## What I got wrong
+- Reusing weights can't help: at batch 1 each weight is used only once
+  per token.
+- Full shared memory doesn't lower bandwidth, and it doesn't spill.
+  Registers spill, to local memory.
+- Mixed up the tools: Nsight Systems shows the timeline, Nsight Compute
+  shows why a kernel is slow inside.
+- Named no metrics: DRAM throughput % and DRAM bytes read.
+- Gave causes without a specific fix for each one.
+- Left out my own GEMV, my strongest material.
+
+## Remember
+Outside or inside -> busy or idle -> wasted bytes or slow requests.
