@@ -18,6 +18,7 @@ Confidence: 1 = shaky, 2 = okay, 3 = solid. Anything at 1 gets redone on the re-
 |1  |prefill vs decode| 22 dec |2 | |
 |2  |roofline model| 25 dec |3 | |
 |3  |memory heirarchy| 26 dec |2 | |
+|4  |KV Cache sizing| 27 dec |1 | |
 
 ## Layout
 
