@@ -112,7 +112,7 @@ scales in FP32.
 - Called the scales the biggest problem. The real risk is quality.
 - Said "see the precision" without naming a check.
 
-# Follow-up: Say INT8 KV hurts quality too much and you have to stay in BF16. How else could you get close to double?
+## Follow-up: Say INT8 KV hurts quality too much and you have to stay in BF16. How else could you get close to double?
 
 ## Perfect answer
 I'd stop reserving the full 8K for every request. With a paged KV cache,
